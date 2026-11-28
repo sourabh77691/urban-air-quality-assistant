@@ -56,7 +56,7 @@ export function TelemetryOverviewGrid({
           -{activePm25} <span className="text-base font-semibold">μg/m³</span>
         </p>
         <p className="mt-1 text-xs text-slate-200">
-          Saves ~{activeCigs} cigarette-equiv/day
+          {adoptedImpacts.count > 0 ? `Saves ~${activeCigs} cigs/day (${(activeCigs * 7).toFixed(1)}/wk)` : `Saves ~${activeCigs} cigarette-equiv/day`}
         </p>
       </div>
 
@@ -69,7 +69,7 @@ export function TelemetryOverviewGrid({
         </p>
         <p className="mt-1 text-xs text-slate-200">
           {adoptedImpacts.count > 0
-            ? `${adoptedImpacts.count} choice(s) simulated live`
+            ? `${adoptedImpacts.count} choice(s) simulated live • -${((adoptedImpacts.co2e * 30) / 1000).toFixed(1)} kg CO₂e / 30d`
             : "Combined household & transit shifts"}
         </p>
       </div>

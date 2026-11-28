@@ -135,6 +135,10 @@ export function VisionAuditorPanel() {
         </button>
       </div>
 
+      <p aria-live="polite" className="sr-only">
+        {auditResult ? `Audit complete: ${auditResult.detectedSubject.replace(/_/g, " ")} at ${auditResult.leakOrSaturationPercent}% severity.` : ""}
+      </p>
+
       {errorMsg ? (
         <p role="alert" className="mt-3 rounded-xl border border-rose-400 bg-slate-950 p-3 text-sm font-semibold text-rose-300">
           {errorMsg}
