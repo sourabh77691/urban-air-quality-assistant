@@ -1,3 +1,6 @@
+"use client";
+
+import { useState } from "react";
 import type { CausalIntervention } from "@/domain/types";
 
 interface CausalActionPlanSectionProps {
@@ -15,10 +18,30 @@ export function CausalActionPlanSection({
   adoptedIds,
   onToggleAdopt
 }: CausalActionPlanSectionProps) {
+  const [copied, setCopied] = useState(false);
+
   const filtered =
     activeCategory === "all"
       ? interventions
       : interventions.filter((item) => item.category === activeCategory);
+
+  async function handleCopyPlan() {
+    const activeItems =
+      adoptedIds.size > 0
+        ? interventions.filter((item) => adoptedIds.has(item.id))
+        : interventions;
+    const summary = activeItems
+      .map(
+        (item) =>
+          `• [${item.category.replace(/_/g, " ").toUpperCase()}] ${item.title} (-${item.deltaPm25UgM3} μg/m³ PM2.5, -${item.deltaCo2eGramsDay}g CO₂e/day)`
+      )
+      .join("\n");
+
+    if (navigator.clipboard) {
+      await navigator.clipboard.writeText(summary);
+    }
+    setCopied(true);
+  }
 
   return (
     <section
@@ -37,31 +60,45 @@ export function CausalActionPlanSection({
           </p>
         </div>
 
-        <div role="group" aria-label="Filter interventions by category" className="flex flex-wrap gap-2">
-          {(
-            [
-              { id: "all", label: "All Interventions" },
-              { id: "low_emission_routine", label: "Low-Emission Routines" },
-              { id: "indoor_air_hack", label: "Indoor Air Hacks" },
-              { id: "sustainable_alternative", label: "Sustainable Alternatives" }
-            ] as const
-          ).map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              aria-pressed={activeCategory === tab.id}
-              onClick={() => onCategoryChange(tab.id)}
-              className={`rounded-xl px-3.5 py-2 text-xs font-bold transition focus:outline-none focus:ring-2 focus:ring-emerald-400 ${
-                activeCategory === tab.id
-                  ? "bg-emerald-400 text-slate-950"
-                  : "border border-slate-700 bg-slate-950 text-slate-100 hover:border-emerald-400"
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
+        <div className="flex flex-wrap items-center gap-2">
+          <div role="group" aria-label="Filter interventions by category" className="flex flex-wrap gap-2">
+            {(
+              [
+                { id: "all", label: "All Interventions" },
+                { id: "low_emission_routine", label: "Low-Emission Routines" },
+                { id: "indoor_air_hack", label: "Indoor Air Hacks" },
+                { id: "sustainable_alternative", label: "Sustainable Alternatives" }
+              ] as const
+            ).map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                aria-pressed={activeCategory === tab.id}
+                onClick={() => onCategoryChange(tab.id)}
+                className={`rounded-xl px-3.5 py-2 text-xs font-bold transition focus:outline-none focus:ring-2 focus:ring-emerald-400 ${
+                  activeCategory === tab.id
+                    ? "bg-emerald-400 text-slate-950"
+                    : "border border-slate-700 bg-slate-950 text-slate-100 hover:border-emerald-400"
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => void handleCopyPlan()}
+            className="rounded-xl border border-sky-400/70 bg-slate-950 px-3.5 py-2 text-xs font-bold text-sky-300 transition hover:bg-sky-400 hover:text-slate-950 focus:outline-none focus:ring-2 focus:ring-sky-400"
+          >
+            {copied ? "Copied Action Plan ✓" : "Copy Family Action Plan"}
+          </button>
         </div>
       </div>
+
+      <p aria-live="polite" className="sr-only">
+        {copied ? "Family air quality action plan copied to clipboard." : ""}
+      </p>
 
       <div className="mt-6 grid gap-5 lg:grid-cols-3">
         {filtered.map((item) => {
@@ -87,7 +124,6 @@ export function CausalActionPlanSection({
 
                 <h3 className="mt-3 text-lg font-bold text-slate-50">{item.title}</h3>
 
-                {/* Quantified Direct Impact Strip */}
                 <div className="mt-4 grid grid-cols-3 gap-2 rounded-xl border border-slate-800 bg-slate-900 p-3 text-center">
                   <div>
                     <p className="text-xs font-semibold text-slate-200">PM2.5 Cut</p>

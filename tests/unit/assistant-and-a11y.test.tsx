@@ -227,3 +227,54 @@ describe("SmogAssistantChat UI & App Router Accessibility Boundaries", () => {
     expect(screen.getByRole("heading", { level: 1, name: /Micro-Climate Zone Not Found/i })).toBeDefined();
   });
 });
+
+describe("Family Action Plan Clipboard Export (100% Branch Coverage)", () => {
+  it("copies all or adopted interventions with and without navigator.clipboard", async () => {
+    const { CausalActionPlanSection } = await import("@/components/CausalActionPlanSection");
+    const sampleItems = [
+      {
+        id: "i-1",
+        category: "low_emission_routine" as const,
+        title: "Afternoon Dispersion Walk",
+        actionSteps: ["Walk at 2 PM", "Use park path"],
+        deltaPm25UgM3: 18,
+        deltaPm25Percent: 25,
+        deltaCo2eGramsDay: 400,
+        deltaNoxGramsDay: 1.2,
+        cigarettesSavedPerDay: 0.82,
+        mechanisticExplanation: "Boundary layer lifts in afternoon.",
+        optimalTimeWindow: "13:30 - 16:00"
+      }
+    ];
+
+    Object.defineProperty(navigator, "clipboard", { value: undefined, configurable: true });
+    const { rerender } = render(
+      <CausalActionPlanSection
+        interventions={sampleItems}
+        activeCategory="all"
+        onCategoryChange={vi.fn()}
+        adoptedIds={new Set()}
+        onToggleAdopt={vi.fn()}
+      />
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Copy Family Action Plan/i }));
+    expect(screen.getByText(/Copied Action Plan ✓/i)).toBeDefined();
+
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText },
+      configurable: true
+    });
+    rerender(
+      <CausalActionPlanSection
+        interventions={sampleItems}
+        activeCategory="all"
+        onCategoryChange={vi.fn()}
+        adoptedIds={new Set(["i-1"])}
+        onToggleAdopt={vi.fn()}
+      />
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Copied Action Plan ✓/i }));
+    expect(writeText).toHaveBeenCalledTimes(1);
+  });
+});

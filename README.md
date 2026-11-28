@@ -9,7 +9,7 @@ A GenAI-powered bio-dosage, micro-climate, and conversational advisory platform 
 - **Low-Emission Daily Routines:** Diurnal thermal-inversion scheduling (`13:30–16:00` boundary-layer dispersion window) and vegetative green-corridor commute routing.
 - **Indoor Air Quality (IAQ) Hacks:** Single-zone mass-balance air exchange (`ACH`) optimization, MERV-13 Corsi-Rosenthal filtration sizing, and **Gemini 2.5 Flash** multimodal visual audits for window gaps, stoves, and HEPA filters.
 - **Sustainable Alternatives:** Induction clean-cooking transitions, neighborhood EV carpools, and bulk-delivery consolidation via the **Community Micro-Grid** (`Cloud Firestore` repository with deterministic fallback).
-- **Interactive Choice-Impact Simulator & Conversational Advisor:** Families toggle recommended interventions to see live daily, 7-day, and 30-day reductions in indoor PM2.5, cigarette-equivalence, CO2e, and NOx, and ask follow-up questions to the context-grounded **Gemini 2.5 Flash** advisor.
+- **Interactive Choice-Impact Simulator, Clipboard Export & Conversational Advisor:** Families toggle recommended interventions to view live daily, 7-day, and 30-day reductions in indoor PM2.5, cigarette-equivalence, CO2e, and NOx, export their checklist, and ask follow-up questions to the context-grounded **Gemini 2.5 Flash** advisor.
 
 ## API Architecture
 
@@ -29,5 +29,5 @@ A GenAI-powered bio-dosage, micro-climate, and conversational advisory platform 
 ## Verification (100.00% Coverage)
 
     npx tsc --noEmit         # Zero TypeScript errors
-    npm test -- --coverage   # 9 suites, 40 tests — 100% Statements, Branches, Functions, Lines
+    npm test -- --coverage   # 9 suites, 41 tests — 100% Statements, Branches, Functions, Lines
     npm run build            # Next.js 16 production build
