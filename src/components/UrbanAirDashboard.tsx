@@ -17,6 +17,7 @@ import { CausalActionPlanSection } from "./CausalActionPlanSection";
 import { CommunityMicroGrid } from "./CommunityMicroGrid";
 import { FamilyBioDosageTable } from "./FamilyBioDosageTable";
 import { HouseholdTwinForm } from "./HouseholdTwinForm";
+import { SmogAssistantChat } from "./SmogAssistantChat";
 import { SmogInversionChart } from "./SmogInversionChart";
 import { SpatialMicroClimateMap } from "./SpatialMicroClimateMap";
 import { TelemetryOverviewGrid } from "./TelemetryOverviewGrid";
@@ -311,6 +312,13 @@ export function UrbanAirDashboard({ initial }: { readonly initial: InitialDashbo
           onCategoryChange={setActiveCategory}
           adoptedIds={adoptedIds}
           onToggleAdopt={toggleAdoptIntervention}
+        />
+
+        <SmogAssistantChat
+          telemetry={telemetry}
+          commuteMode={commuteMode}
+          cookingFuel={cookingFuel}
+          filtration={filtration}
         />
 
         <VisionAuditorPanel />

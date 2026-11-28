@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { ZodError } from "zod";
 import type { SlidingWindowRateLimiter } from "@/domain/security/guard";
 
+const MAX_PAYLOAD_BYTES = 5_000_000;
+
 /**
  * Extracts a normalized client identifier from reverse-proxy forwarding headers.
  */
@@ -19,7 +21,11 @@ export function extractClientIp(request: Request): string {
 /**
  * Builds a structured JSON error response with consistent HTTP status codes.
  */
-export function jsonError(message: string, status: number, extraHeaders?: Record<string, string>): NextResponse {
+export function jsonError(
+  message: string,
+  status: number,
+  extraHeaders?: Record<string, string>
+): NextResponse {
   return NextResponse.json(
     { error: message },
     {
@@ -30,14 +36,23 @@ export function jsonError(message: string, status: number, extraHeaders?: Record
 }
 
 /**
- * Wraps a Next.js Route Handler with sliding-window rate limiting and standardized
- * Zod / JSON error formatting.
+ * Wraps a Next.js Route Handler with CSRF origin checks, payload-size enforcement,
+ * sliding-window rate limiting, and standardized Zod/JSON error formatting.
  */
 export async function executeWithGuard(
   request: Request,
   limiter: SlidingWindowRateLimiter,
   handler: () => Promise<NextResponse>
 ): Promise<NextResponse> {
+  if (request.method === "POST" && request.headers.get("sec-fetch-site") === "cross-site") {
+    return jsonError("Cross-site POST requests are forbidden.", 403);
+  }
+
+  const contentLength = Number(request.headers.get("content-length") ?? "0");
+  if (Number.isFinite(contentLength) && contentLength > MAX_PAYLOAD_BYTES) {
+    return jsonError("Request payload exceeds maximum allowed size.", 413);
+  }
+
   const ip = extractClientIp(request);
   const verdict = limiter.check(ip);
   if (!verdict.allowed) {

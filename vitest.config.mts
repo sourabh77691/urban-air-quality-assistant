@@ -14,6 +14,9 @@ export default defineConfig({
         "src/lib/**/*.ts",
         "src/services/**/*.ts",
         "src/app/api/**/*.ts",
+        "src/app/error.tsx",
+        "src/app/loading.tsx",
+        "src/app/not-found.tsx",
         "src/components/**/*.tsx"
       ],
       thresholds: {

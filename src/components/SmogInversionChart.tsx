@@ -226,6 +226,33 @@ export function SmogInversionChart({ curve, locationLabel }: SmogInversionChartP
           </p>
         </div>
       </div>
+      <details className="mt-4 rounded-xl border border-slate-800 bg-slate-950 p-3.5 text-xs text-slate-200">
+        <summary className="cursor-pointer font-bold text-emerald-300 focus:outline-none focus:ring-2 focus:ring-emerald-400">
+          Accessible 24-Hour Tabular Breakdown (Screen-Reader &amp; CSV View)
+        </summary>
+        <div className="mt-3 max-h-48 overflow-y-auto">
+          <table className="w-full text-left">
+            <thead>
+              <tr className="border-b border-slate-800 text-slate-300">
+                <th scope="col" className="py-1.5 pr-3">Hour</th>
+                <th scope="col" className="py-1.5 pr-3">Outdoor PM2.5</th>
+                <th scope="col" className="py-1.5 pr-3">Indoor PM2.5</th>
+                <th scope="col" className="py-1.5">Boundary Layer</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-900">
+              {curve.map((pt) => (
+                <tr key={`row-${pt.hour}`}>
+                  <td className="py-1 pr-3 font-semibold">{pt.label}</td>
+                  <td className="py-1 pr-3 text-rose-300">{pt.outdoorPm25} μg/m³</td>
+                  <td className="py-1 pr-3 text-emerald-300">{pt.indoorPm25} μg/m³</td>
+                  <td className="py-1">{pt.boundaryLayerMeters}m</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </details>
     </section>
   );
 }

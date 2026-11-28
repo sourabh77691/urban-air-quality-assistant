@@ -75,6 +75,7 @@ export function CommunityMicroGrid() {
   return (
     <section
       aria-labelledby="community-grid-heading"
+      aria-busy={submitting}
       className="rounded-2xl border border-slate-700 bg-slate-900 p-6 shadow-lg"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">

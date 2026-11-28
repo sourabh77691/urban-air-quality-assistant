@@ -39,6 +39,7 @@ export function HouseholdTwinForm(props: HouseholdTwinFormProps) {
     <section
       id="household-twin-form"
       aria-labelledby="twin-config-heading"
+      aria-busy={props.loading}
       className="rounded-2xl border border-slate-700 bg-slate-900 p-6 shadow-lg"
     >
       <h2 id="twin-config-heading" className="text-xl font-bold text-slate-50">
@@ -57,6 +58,7 @@ export function HouseholdTwinForm(props: HouseholdTwinFormProps) {
             </label>
             <input
               id="location-input"
+              autoComplete="address-level2"
               type="text"
               value={props.location}
               onChange={(e) => props.onLocationChange(e.target.value)}

@@ -75,6 +75,7 @@ export function VisionAuditorPanel() {
   return (
     <section
       aria-labelledby="vision-auditor-heading"
+      aria-busy={loading}
       className="rounded-2xl border border-slate-700 bg-slate-900 p-6 shadow-lg"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
