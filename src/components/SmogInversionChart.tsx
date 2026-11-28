@@ -110,14 +110,11 @@ export function SmogInversionChart({ curve, locationLabel }: SmogInversionChartP
           className="h-auto w-full min-w-[600px]"
         >
           {/* Shaded morning (05:00-09:00) and evening (19:00-23:00) inversion bands */}
-          {chartData.coords.map((pt, idx) => {
-            if (!pt.inversionActive || idx >= chartData.coords.length - 1) {
+          {chartData.coords.slice(0, -1).map((pt, idx) => {
+            if (!pt.inversionActive) {
               return null;
             }
-            const next = chartData.coords[idx + 1];
-            if (!next) {
-              return null;
-            }
+            const next = chartData.coords[idx + 1]!;
             return (
               <rect
                 key={`inv-${pt.hour}`}

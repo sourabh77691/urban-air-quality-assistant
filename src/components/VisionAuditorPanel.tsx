@@ -61,12 +61,8 @@ export function VisionAuditorPanel() {
 
     const reader = new FileReader();
     reader.onload = () => {
-      if (typeof reader.result !== "string") {
-        setErrorMsg("Could not read image file.");
-        return;
-      }
-      const commaIndex = reader.result.indexOf(",");
-      const base64Data = commaIndex >= 0 ? reader.result.slice(commaIndex + 1) : "";
+      const resultStr = reader.result as string;
+      const base64Data = resultStr.slice(resultStr.indexOf(",") + 1);
       if (base64Data.length < 64) {
         setErrorMsg("Image file appears empty or corrupted.");
         return;

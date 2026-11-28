@@ -49,9 +49,7 @@ export class TtlLruCache<T> {
       this.store.delete(key);
     } else if (this.store.size >= this.maxEntries) {
       const oldestKey = this.store.keys().next().value;
-      if (oldestKey !== undefined) {
-        this.store.delete(oldestKey);
-      }
+      this.store.delete(oldestKey!);
     }
     this.store.set(key, { value, expiresAtMs: nowMs + this.ttlMs });
   }

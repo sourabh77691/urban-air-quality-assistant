@@ -130,9 +130,6 @@ export function UrbanAirDashboard({ initial }: { readonly initial: InitialDashbo
   }
 
   function removeFamilyMember(id: string) {
-    if (family.length <= 1) {
-      return;
-    }
     setFamily(family.filter((m) => m.id !== id));
   }
 
