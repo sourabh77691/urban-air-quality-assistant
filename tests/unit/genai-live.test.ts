@@ -109,7 +109,7 @@ describe("Gemini 2.5 Pro & Flash Live Orchestration Paths", () => {
   it("analyzes room/filter images via Gemini 2.5 Flash Vision and falls back on empty output", async () => {
     vi.stubEnv("GEMINI_API_KEY", "test-gemini-key");
     const reqPayload = VisionAuditRequestSchema.parse({
-      imageBase64: "C".repeat(96),
+      imageBase64: "UklGRiQAAABXRUJQVlA4IBgAAAAwAQCdASoBAAEAAwA0JaQAA3AA/vuUAAA=",
       mimeType: "image/webp",
       contextNote: "Bedroom window frame gap"
     });
@@ -134,7 +134,7 @@ describe("Gemini 2.5 Pro & Flash Live Orchestration Paths", () => {
 
     // Empty text triggers deterministic fallback
     const emptyPayload = VisionAuditRequestSchema.parse({
-      imageBase64: "D".repeat(96),
+      imageBase64: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
       mimeType: "image/png",
       contextNote: "Kitchen gas burner"
     });

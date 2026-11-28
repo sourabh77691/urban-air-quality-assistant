@@ -1,5 +1,4 @@
-import { GoogleGenAI, Type } from "@google/genai";
-import { z } from "zod";
+import { GoogleGenAI } from "@google/genai";
 import { buildDeterministicCausalInterventions } from "@/domain/physics/aeroTwin";
 import type {
   CausalIntervention,
@@ -7,12 +6,22 @@ import type {
   HouseholdInput,
   VisionAuditResult
 } from "@/domain/types";
+import { buildCausalPlanPrompt, buildVisionAuditPrompt } from "./prompts";
+import {
+  PLAN_RESPONSE_SCHEMA,
+  PlanArraySchema,
+  VISION_RESPONSE_SCHEMA,
+  VisionAuditOutputSchema
+} from "./schemas";
 
 interface CacheEntry<T> {
   readonly value: T;
   readonly expiresAtMs: number;
 }
 
+/**
+ * Bounded Least-Recently-Used (LRU) cache with per-entry TTL expiration.
+ */
 export class TtlLruCache<T> {
   private readonly store = new Map<string, CacheEntry<T>>();
 
@@ -51,31 +60,6 @@ export class TtlLruCache<T> {
 const planCache = new TtlLruCache<readonly CausalIntervention[]>(128, 10 * 60 * 1000);
 const visionCache = new TtlLruCache<VisionAuditResult>(64, 10 * 60 * 1000);
 
-const CausalInterventionSchema = z.object({
-  id: z.string().min(1).max(60),
-  category: z.enum(["low_emission_routine", "indoor_air_hack", "sustainable_alternative"]),
-  title: z.string().min(4).max(120),
-  actionSteps: z.array(z.string().min(4).max(240)).min(2).max(5),
-  deltaPm25UgM3: z.number().min(0.1).max(500),
-  deltaPm25Percent: z.number().min(1).max(95),
-  deltaCo2eGramsDay: z.number().min(0).max(20000),
-  deltaNoxGramsDay: z.number().min(0).max(200),
-  cigarettesSavedPerDay: z.number().min(0.05).max(25),
-  mechanisticExplanation: z.string().min(10).max(450),
-  optimalTimeWindow: z.string().min(3).max(80)
-});
-
-const PlanArraySchema = z.array(CausalInterventionSchema).min(3).max(6);
-
-const VisionAuditOutputSchema = z.object({
-  detectedSubject: z.enum(["window_seal", "kitchen_stove", "air_purifier_filter", "indoor_room"]),
-  leakOrSaturationPercent: z.number().min(0).max(100),
-  severity: z.enum(["low", "moderate", "critical"]),
-  estimatedAchPenalty: z.number().min(0).max(3),
-  zeroCostHacks: z.array(z.string().min(4).max(220)).min(2).max(5),
-  estimatedPm25ReductionPercent: z.number().min(5).max(85)
-});
-
 function buildPlanCacheKey(telemetry: EnvironmentalTelemetry, input: HouseholdInput): string {
   const familySig = input.family
     .map((m) => `${m.group}:${m.outdoorHours}:${m.indoorHours}`)
@@ -93,6 +77,10 @@ function buildPlanCacheKey(telemetry: EnvironmentalTelemetry, input: HouseholdIn
   ].join("::");
 }
 
+/**
+ * Generates quantified causal interventions via Gemini 2.5 Pro with Zod validation
+ * and deterministic mass-balance fallback.
+ */
 export async function generateTailoredPlan(
   telemetry: EnvironmentalTelemetry,
   input: HouseholdInput
@@ -117,18 +105,7 @@ export async function generateTailoredPlan(
 
   try {
     const ai = new GoogleGenAI({ apiKey });
-    const prompt = [
-      "You are an atmospheric physicist and indoor air quality specialist.",
-      "Generate 3 hyper-localized, mathematically grounded winter smog interventions for this household.",
-      `Location: ${telemetry.locationLabel} | Outdoor PM2.5: ${telemetry.pm25UgM3} ug/m3 | NO2: ${telemetry.no2Ppb} ppb | Boundary Layer: ${telemetry.boundaryLayerMeters}m (${telemetry.inversionSeverity} inversion).`,
-      `Home Envelope: ${input.roomVolumeM3} m3, window sealing=${input.windowSealingGrade}, cooking=${input.cookingFuel}, filtration=${input.filtration}, commute=${input.commuteMode}.`,
-      `Family Profiles: ${JSON.stringify(input.family)}.`,
-      input.lifestyleNotes ? `Lifestyle Context: ${input.lifestyleNotes}.` : "",
-      `Physics Baseline Reference (keep numerical deltas calibrated near these physical bounds): ${JSON.stringify(deterministicBaseline)}.`,
-      "Return exactly 3 items covering: low_emission_routine, indoor_air_hack, and sustainable_alternative."
-    ]
-      .filter(Boolean)
-      .join("\n");
+    const prompt = buildCausalPlanPrompt(telemetry, input, deterministicBaseline);
 
     const response = await ai.models.generateContent({
       model: "gemini-2.5-pro",
@@ -136,41 +113,7 @@ export async function generateTailoredPlan(
       config: {
         temperature: 0.2,
         responseMimeType: "application/json",
-        responseSchema: {
-          type: Type.ARRAY,
-          items: {
-            type: Type.OBJECT,
-            properties: {
-              id: { type: Type.STRING },
-              category: {
-                type: Type.STRING,
-                enum: ["low_emission_routine", "indoor_air_hack", "sustainable_alternative"]
-              },
-              title: { type: Type.STRING },
-              actionSteps: { type: Type.ARRAY, items: { type: Type.STRING } },
-              deltaPm25UgM3: { type: Type.NUMBER },
-              deltaPm25Percent: { type: Type.NUMBER },
-              deltaCo2eGramsDay: { type: Type.NUMBER },
-              deltaNoxGramsDay: { type: Type.NUMBER },
-              cigarettesSavedPerDay: { type: Type.NUMBER },
-              mechanisticExplanation: { type: Type.STRING },
-              optimalTimeWindow: { type: Type.STRING }
-            },
-            required: [
-              "id",
-              "category",
-              "title",
-              "actionSteps",
-              "deltaPm25UgM3",
-              "deltaPm25Percent",
-              "deltaCo2eGramsDay",
-              "deltaNoxGramsDay",
-              "cigarettesSavedPerDay",
-              "mechanisticExplanation",
-              "optimalTimeWindow"
-            ]
-          }
-        }
+        responseSchema: PLAN_RESPONSE_SCHEMA
       }
     });
 
@@ -237,6 +180,9 @@ function buildFallbackVisionAudit(contextNote?: string): VisionAuditResult {
   };
 }
 
+/**
+ * Inspects window seals, kitchen stoves, or air filters via Gemini 2.5 Flash multimodal vision.
+ */
 export async function runMultimodalVisionAudit(params: {
   readonly imageBase64: string;
   readonly mimeType: "image/jpeg" | "image/png" | "image/webp";
@@ -257,13 +203,7 @@ export async function runMultimodalVisionAudit(params: {
 
   try {
     const ai = new GoogleGenAI({ apiKey });
-    const prompt = [
-      "Inspect this indoor air quality image (window seal gap, kitchen stove ventilation, or air purifier filter).",
-      params.contextNote ? `User context note: ${params.contextNote}` : "",
-      "Estimate air leak or filter saturation percentage, severity, ACH penalty, and 2-4 zero-cost immediate IAQ hacks."
-    ]
-      .filter(Boolean)
-      .join("\n");
+    const prompt = buildVisionAuditPrompt(params.contextNote);
 
     const response = await ai.models.generateContent({
       model: "gemini-2.5-flash",
@@ -279,28 +219,7 @@ export async function runMultimodalVisionAudit(params: {
       config: {
         temperature: 0.1,
         responseMimeType: "application/json",
-        responseSchema: {
-          type: Type.OBJECT,
-          properties: {
-            detectedSubject: {
-              type: Type.STRING,
-              enum: ["window_seal", "kitchen_stove", "air_purifier_filter", "indoor_room"]
-            },
-            leakOrSaturationPercent: { type: Type.NUMBER },
-            severity: { type: Type.STRING, enum: ["low", "moderate", "critical"] },
-            estimatedAchPenalty: { type: Type.NUMBER },
-            zeroCostHacks: { type: Type.ARRAY, items: { type: Type.STRING } },
-            estimatedPm25ReductionPercent: { type: Type.NUMBER }
-          },
-          required: [
-            "detectedSubject",
-            "leakOrSaturationPercent",
-            "severity",
-            "estimatedAchPenalty",
-            "zeroCostHacks",
-            "estimatedPm25ReductionPercent"
-          ]
-        }
+        responseSchema: VISION_RESPONSE_SCHEMA
       }
     });
 

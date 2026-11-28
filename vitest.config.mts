@@ -11,10 +11,17 @@ export default defineConfig({
       include: [
         "src/domain/physics/**/*.ts",
         "src/domain/security/**/*.ts",
+        "src/lib/**/*.ts",
         "src/services/**/*.ts",
         "src/app/api/**/*.ts",
         "src/components/**/*.tsx"
-      ]
+      ],
+      thresholds: {
+        statements: 90,
+        branches: 82,
+        functions: 90,
+        lines: 90
+      }
     }
   },
   resolve: {

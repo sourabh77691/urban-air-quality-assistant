@@ -1,28 +1,21 @@
-import { NextRequest, NextResponse } from "next/server";
-import { SlidingWindowRateLimiter, sanitizeUserText } from "@/domain/security/guard";
+import { NextResponse } from "next/server";
+import { sanitizeUserText, SlidingWindowRateLimiter } from "@/domain/security/guard";
+import { executeWithGuard, jsonError } from "@/lib/apiHandler";
 import { getEnvironmentalTelemetry } from "@/services/environment/telemetry";
 
-const limiter = new SlidingWindowRateLimiter(60, 60_000);
+const limiter = new SlidingWindowRateLimiter(30, 60_000);
 
-export async function GET(request: NextRequest): Promise<NextResponse> {
-  const clientIp = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "local-client";
-  const rateCheck = limiter.check(clientIp);
-  if (!rateCheck.allowed) {
-    return NextResponse.json(
-      { error: "Too many requests. Please retry shortly." },
-      { status: 429, headers: { "Retry-After": String(rateCheck.retryAfterSec) } }
-    );
-  }
+export async function GET(request: Request): Promise<NextResponse> {
+  return executeWithGuard(request, limiter, async () => {
+    const { searchParams } = new URL(request.url);
+    const rawLocation = searchParams.get("location") ?? "New Delhi";
+    const location = sanitizeUserText(rawLocation, 100);
 
-  const rawLocation = request.nextUrl.searchParams.get("location") ?? "New Delhi";
-  const location = sanitizeUserText(rawLocation, 100);
-  if (location.length < 2) {
-    return NextResponse.json(
-      { error: "Location query must contain at least 2 valid characters." },
-      { status: 400 }
-    );
-  }
+    if (location.length < 2) {
+      return jsonError("Location query must contain at least 2 valid characters.", 400);
+    }
 
-  const telemetry = await getEnvironmentalTelemetry(location);
-  return NextResponse.json({ telemetry }, { status: 200 });
+    const telemetry = await getEnvironmentalTelemetry(location);
+    return NextResponse.json({ telemetry });
+  });
 }

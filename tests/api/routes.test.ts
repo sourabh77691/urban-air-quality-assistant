@@ -66,7 +66,7 @@ describe("Hardened Next.js API Routes", () => {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        imageBase64: "B".repeat(96),
+        imageBase64: "/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=",
         mimeType: "image/jpeg",
         contextNote: "Gas stove without exhaust"
       })

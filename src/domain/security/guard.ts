@@ -13,7 +13,7 @@ const INJECTION_PATTERNS: readonly RegExp[] = [
 ];
 
 /**
- * Strips HTML tags, control characters, and prompt-injection delimiters
+ * Strips HTML tags, ASCII control characters, and prompt-injection delimiters
  * while preserving safe alphanumeric, punctuation, and regional place names.
  */
 export function sanitizeUserText(raw: string, maxLength = 160): string {
@@ -22,6 +22,40 @@ export function sanitizeUserText(raw: string, maxLength = 160): string {
     cleaned = cleaned.replace(pattern, " ");
   }
   return cleaned.replace(/\s+/g, " ").trim().slice(0, maxLength);
+}
+
+/**
+ * Verifies that a base64-encoded image matches genuine binary magic bytes
+ * for JPEG, PNG, or WebP and stays within safe decoded memory bounds.
+ */
+export function hasValidImageMagicBytes(
+  base64: string,
+  mimeType: "image/jpeg" | "image/png" | "image/webp"
+): boolean {
+  try {
+    const clean = base64.replace(/\s+/g, "");
+    const decoded = Buffer.from(clean, "base64");
+    if (decoded.length < 16 || decoded.length > 3_400_000) {
+      return false;
+    }
+    if (mimeType === "image/jpeg") {
+      return decoded[0] === 0xff && decoded[1] === 0xd8 && decoded[2] === 0xff;
+    }
+    if (mimeType === "image/png") {
+      return (
+        decoded[0] === 0x89 &&
+        decoded[1] === 0x50 &&
+        decoded[2] === 0x4e &&
+        decoded[3] === 0x47
+      );
+    }
+    return (
+      decoded.subarray(0, 4).toString("ascii") === "RIFF" &&
+      decoded.subarray(8, 12).toString("ascii") === "WEBP"
+    );
+  } catch {
+    return false;
+  }
 }
 
 const FamilyMemberSchema = z
@@ -83,33 +117,41 @@ export const HouseholdInputSchema = z.object({
     .transform((val) => (val ? sanitizeUserText(val, 240) : undefined))
 });
 
-export const VisionAuditRequestSchema = z.object({
-  imageBase64: z
-    .string()
-    .min(64)
-    .max(4_500_000)
-    .refine(
-      (val) => /^[A-Za-z0-9+/=]+$/.test(val),
-      { message: "Invalid base64 image payload" }
-    ),
-  mimeType: z.enum(["image/jpeg", "image/png", "image/webp"]),
-  contextNote: z
-    .string()
-    .max(180)
-    .optional()
-    .transform((val) => (val ? sanitizeUserText(val, 180) : undefined))
-});
+export const VisionAuditRequestSchema = z
+  .object({
+    imageBase64: z
+      .string()
+      .min(32)
+      .max(4_500_000)
+      .refine((val) => /^[A-Za-z0-9+/=]+$/.test(val), {
+        message: "Invalid base64 image payload"
+      }),
+    mimeType: z.enum(["image/jpeg", "image/png", "image/webp"]),
+    contextNote: z
+      .string()
+      .max(180)
+      .optional()
+      .transform((val) => (val ? sanitizeUserText(val, 180) : undefined))
+  })
+  .refine((data) => hasValidImageMagicBytes(data.imageBase64, data.mimeType), {
+    message: "Image binary signature does not match declared MIME type or exceeds size limit."
+  });
 
 export function validateHouseholdInput(payload: unknown): HouseholdInput {
   return HouseholdInputSchema.parse(payload);
 }
 
+/**
+ * Bounded in-memory sliding-window rate limiter with automatic stale-client eviction
+ * to prevent memory exhaustion under distributed request bursts.
+ */
 export class SlidingWindowRateLimiter {
   private readonly timestamps = new Map<string, number[]>();
 
   constructor(
     private readonly maxRequests: number,
-    private readonly windowMs: number
+    private readonly windowMs: number,
+    private readonly maxTrackedClients = 2048
   ) {}
 
   public check(clientKey: string, nowMs = Date.now()): { allowed: boolean; retryAfterSec: number } {
@@ -122,6 +164,13 @@ export class SlidingWindowRateLimiter {
       const retryAfterSec = Math.max(1, Math.ceil((oldest + this.windowMs - nowMs) / 1000));
       this.timestamps.set(clientKey, recent);
       return { allowed: false, retryAfterSec };
+    }
+
+    if (!this.timestamps.has(clientKey) && this.timestamps.size >= this.maxTrackedClients) {
+      const oldestKey = this.timestamps.keys().next().value;
+      if (oldestKey !== undefined) {
+        this.timestamps.delete(oldestKey);
+      }
     }
 
     recent.push(nowMs);

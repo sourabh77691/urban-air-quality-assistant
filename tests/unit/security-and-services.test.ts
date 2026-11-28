@@ -144,7 +144,7 @@ describe("Security Guard, Rate Limiter, Cache & Orchestrator", () => {
     expect(secondPlan.cacheHit).toBe(true);
 
     const validVisionPayload = VisionAuditRequestSchema.parse({
-      imageBase64: "A".repeat(80),
+      imageBase64: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
       mimeType: "image/png",
       contextNote: "Dirty HEPA purifier filter mesh"
     });

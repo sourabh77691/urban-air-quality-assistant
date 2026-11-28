@@ -1,36 +1,34 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Aero-Twin: Urban Air Quality Assistant
 
-## Getting Started
+A GenAI-powered bio-dosage and micro-climate decision engine built with **Next.js 16 (App Router)**, **TypeScript**, and the official **Google Gen AI SDK (`@google/genai`)**, deployed on **Firebase App Hosting (Cloud Run + Node.js 22 LTS)**.
 
-First, run the development server:
+## Problem Statement Alignment
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+> *"Create a GenAI-powered assistant that helps families and communities navigate severe winter smog and urban air pollution. The application should suggest low-emission daily routines, indoor air quality hacks, and sustainable alternatives tailored to their location and lifestyle, while clearly explaining the direct impact of their choices."*
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+- **Low-Emission Daily Routines:** Diurnal thermal-inversion scheduling (`13:00–16:00` boundary-layer dispersion window) and green-corridor commute routing.
+- **Indoor Air Quality (IAQ) Hacks:** Single-zone mass-balance air exchange (`ACH`) optimization, MERV-13 Corsi-Rosenthal filtration sizing, and **Gemini 2.5 Flash** multimodal visual audits for window gaps, stoves, and filters.
+- **Sustainable Alternatives:** Induction cooking transitions, neighborhood EV carpools, and bulk-delivery pooling via the **Community Micro-Grid**.
+- **Interactive Choice-Impact Simulator:** Families toggle recommended interventions in real time to observe exact reductions in indoor PM2.5 (μg/m³), daily cigarette-equivalence, CO₂e, and NOₓ.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## System Architecture
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+    Next.js 16 App Router (WCAG 2.2 AAA UI + Pure SVG Spatial/Inversion UI)
+                                    |
+                    HTTPS + OWASP CSP/HSTS/COOP Headers
+                                    v
+    API Layer (/api/generate-plan, /api/vision-audit, /api/environment)
+      * Shared Sliding-Window Rate Limiter + Prompt-Injection & Magic Guard
+      * Bounded TTL LRU Edge Cache
+                   |                                   |
+                   v                                   v
+    Single-Zone Mass-Balance IAQ         Google Gen AI SDK (@google/genai)
+    & Berkeley Earth Bio-Dosage            * Gemini 2.5 Pro (Causal Plan)
+    Physics Engine                         * Gemini 2.5 Flash (Vision)
 
-## Learn More
+## Quick Start & Verification
 
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+    npm install
+    cp .env.example .env.local   # Configure GEMINI_API_KEY and GOOGLE_MAPS_API_KEY
+    npm test -- --coverage       # Runs unit, API, security, and accessibility suites
+    npm run build                # Verifies Next.js 16 production build

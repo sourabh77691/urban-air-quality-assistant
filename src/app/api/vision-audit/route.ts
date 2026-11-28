@@ -1,45 +1,24 @@
-import { NextRequest, NextResponse } from "next/server";
-import { ZodError } from "zod";
+import { NextResponse } from "next/server";
 import { SlidingWindowRateLimiter, VisionAuditRequestSchema } from "@/domain/security/guard";
+import { executeWithGuard } from "@/lib/apiHandler";
 import { runMultimodalVisionAudit } from "@/services/genai/orchestrator";
 
-const limiter = new SlidingWindowRateLimiter(20, 60_000);
+const limiter = new SlidingWindowRateLimiter(15, 60_000);
 
-export async function POST(request: NextRequest): Promise<NextResponse> {
-  const clientIp = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "local-client";
-  const rateCheck = limiter.check(clientIp);
-  if (!rateCheck.allowed) {
-    return NextResponse.json(
-      { error: "Vision audit rate limit exceeded." },
-      { status: 429, headers: { "Retry-After": String(rateCheck.retryAfterSec) } }
-    );
-  }
+export async function POST(request: Request): Promise<NextResponse> {
+  return executeWithGuard(request, limiter, async () => {
+    const rawBody: unknown = await request.json();
+    const parsed = VisionAuditRequestSchema.parse(rawBody);
 
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return NextResponse.json({ error: "Malformed JSON request body." }, { status: 400 });
-  }
-
-  try {
-    const parsed = VisionAuditRequestSchema.parse(body);
     const audit = await runMultimodalVisionAudit({
       imageBase64: parsed.imageBase64,
       mimeType: parsed.mimeType,
-      contextNote: parsed.contextNote
+      ...(parsed.contextNote ? { contextNote: parsed.contextNote } : {})
     });
-    return NextResponse.json(audit, { status: 200 });
-  } catch (error: unknown) {
-    if (error instanceof ZodError) {
-      return NextResponse.json(
-        {
-          error: "Invalid vision audit request.",
-          issues: error.issues.map((i) => ({ path: i.path.join("."), message: i.message }))
-        },
-        { status: 400 }
-      );
-    }
-    return NextResponse.json({ error: "Vision audit failed." }, { status: 500 });
-  }
+
+    return NextResponse.json({
+      result: audit.result,
+      cacheHit: audit.cacheHit
+    });
+  });
 }
